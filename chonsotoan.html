@@ -1,0 +1,185 @@
+<!doctype html> 
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Vòng quay may mắn</title>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      padding: 20px; 
+      margin: 0;
+      background: #fafafa; 
+      display: flex;
+      justify-content: space-between;
+    }
+    .left {
+      flex: 1;
+      text-align: center;
+    }
+    canvas { 
+      border-radius: 50%; 
+      background: white; 
+    }
+    .pointer {
+      width: 0; height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-bottom: 40px solid red;
+      margin: 20px auto;
+    }
+    button {
+      font-size: 18px; margin: 10px;
+      padding: 8px 18px; border-radius: 8px;
+      cursor: pointer;
+    }
+    .right {
+      width: 200px;
+      background: rgba(255,255,255,0.8);
+      border-radius: 10px;
+      padding: 10px;
+      overflow-y: auto;
+      max-height: 90vh;
+    }
+    .right h3 {
+      margin: 5px 0;
+      font-size: 18px;
+      text-align: center;
+    }
+    #history {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 16px;
+    }
+    #history li {
+      padding: 4px 0;
+      border-bottom: 1px solid #ccc;
+    }
+    .bg-input {
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="left">
+    <h2>🎡 Vòng quay may mắn CÓ THƯỞNG</h2>
+    <div class="pointer"></div>
+    <canvas id="wheel" width="500" height="500"></canvas><br>
+    <button onclick="spin()">Quay!</button>
+    <button onclick="resetGame()">Reset</button>
+    <h3 id="result">Kết quả: —</h3>
+    <div class="bg-input">
+      <label>Đổi background: 
+        <input type="file" id="bgUpload" accept="image/*">
+      </label>
+    </div>
+  </div>
+
+  <div class="right">
+    <h3>Lịch sử số</h3>
+    <ul id="history"></ul>
+  </div>
+
+  <script>
+    const excluded = [42, 40, 34, 29, 25, 12];
+    let numbers = [];
+    let rotation = 0;
+    let spinning = false;
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const center = canvas.width/2;
+    const radius = center - 10;
+    const colors = ["#ffcc00", "#ff6666", "#66ccff", "#99ff99", "#ff99ff", "#ff9966"];
+
+    function resetGame() {
+      numbers = Array.from({length: 43}, (_, i) => i+1).filter(n => !excluded.includes(n));
+      rotation = 0;
+      spinning = false;
+      drawWheel();
+      document.getElementById("result").textContent = "Kết quả: —";
+      document.getElementById("history").innerHTML = "";
+    }
+
+    function drawWheel() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const step = 2 * Math.PI / numbers.length;
+      for (let i=0;i<numbers.length;i++) {
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, i*step, (i+1)*step);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(i*step + step/2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "black";
+        ctx.font = "14px Arial";
+        ctx.fillText(numbers[i], radius-10, 5);
+        ctx.restore();
+      }
+    }
+
+    function spin() {
+      if (spinning) return;
+      spinning = true;
+
+      const resultNum = numbers[Math.floor(Math.random() * numbers.length)];
+      const step = 360 / numbers.length;
+      const targetAngle = (resultNum-1) * step + step/2;
+
+      const totalSpins = 10 * 360; 
+      const finalRotation = totalSpins - targetAngle;
+
+      let start = null;
+      function animate(t) {
+        if (!start) start = t;
+        let progress = (t - start) / 4000;
+        if (progress > 1) progress = 1;
+
+        const speedCurve = Math.sin(progress * Math.PI * 2) * (1 - progress) + progress;
+        rotation = finalRotation * speedCurve;
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(rotation * Math.PI/180);
+        ctx.translate(-center, -center);
+        drawWheel();
+        ctx.restore();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          spinning = false;
+          document.getElementById("result").textContent = "Kết quả: " + resultNum;
+          addHistory(resultNum);
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function addHistory(num) {
+      const li = document.createElement("li");
+      li.textContent = num;
+      document.getElementById("history").appendChild(li);
+    }
+
+    document.getElementById("bgUpload").addEventListener("change", function(e){
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          document.body.style.backgroundImage = `url(${ev.target.result})`;
+          document.body.style.backgroundSize = "cover";
+          document.body.style.backgroundPosition = "center";
+        }
+        reader.readAsDataURL(file);
+      }
+    });
+
+    resetGame();
+  </script>
+</body>
+</html>
